@@ -1,0 +1,38 @@
+# Local stack: Postgres + pgvector, and the API.
+#   docker compose up -d db          # just the database (for local development)
+#   docker compose up --build        # database + API on http://localhost:8000
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      RAG_DATABASE_URL: postgresql://rag:rag@db:5432/rag
+      RAG_INGEST_ROOT: /app/data
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - hf-cache:/root/.cache/huggingface   # keep downloaded models across restarts
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  hf-cache:
